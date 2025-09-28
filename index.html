@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Attendance Management System</title>
+<style>
+  body{margin:0;font-family:sans-serif;background:#f5f6fa;}
+  header{background:#0f4ea8;color:white;padding:16px;font-size:20px;font-weight:bold;}
+  .container{max-width:900px;margin:30px auto;padding:0 16px;}
+  h2{text-align:center;}
+  .role-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:600px;margin:30px auto;}
+  .card{background:white;border-radius:10px;padding:30px;text-align:center;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.1);transition:0.2s;}
+  .card:hover{transform:translateY(-3px);}
+  .hidden{display:none;}
+  input,button{padding:10px;margin:6px 0;width:100%;border-radius:6px;border:1px solid #ccc;}
+  button{cursor:pointer;font-weight:bold;background:#0f4ea8;color:white;border:none;}
+  table{width:100%;border-collapse:collapse;margin-top:12px;}
+  th,td{border:1px solid #ddd;padding:8px;text-align:left;}
+  .back{background:#ccc;color:black;}
+</style>
+</head>
+<body>
+<header>Attendance Management System</header>
+
+<div class="container">
+
+  <!-- Home screen -->
+  <div id="home">
+    <h2>Choose your role to continue</h2>
+    <div class="role-grid">
+      <div class="card" onclick="showPanel('studentPanel')">🎓<br><br><b>Student</b><p>Mark attendance & view history</p></div>
+      <div class="card" onclick="showPanel('teacherPanel')">👩‍🏫<br><br><b>Teacher</b><p>Generate code & view attendance</p></div>
+    </div>
+  </div>
+
+  <!-- Teacher Panel -->
+  <div id="teacherPanel" class="hidden">
+    <h2>Teacher Panel</h2>
+    <input id="tName" placeholder="Your Name" />
+    <input id="tSubject" placeholder="Subject" />
+    <button onclick="generateCode()">Generate Code</button>
+    <p id="codeInfo">No active code</p>
+    <table>
+      <thead><tr><th>Name</th><th>Class</th><th>Roll</th><th>Subject</th><th>Time</th></tr></thead>
+      <tbody id="attTable"><tr><td colspan="5">No records yet</td></tr></tbody>
+    </table>
+    <button onclick="downloadCSV()">Download CSV</button>
+    <button class="back" onclick="goHome()">⬅ Back</button>
+  </div>
+
+  <!-- Student Panel -->
+  <div id="studentPanel" class="hidden">
+    <h2>Student Panel</h2>
+    <input id="sName" placeholder="Name" />
+    <input id="sClass" placeholder="Class" />
+    <input id="sRoll" placeholder="Roll No" />
+    <input id="sSubject" placeholder="Subject" />
+    <input id="sCode" placeholder="Enter Code" />
+    <button onclick="markAttendance()">Mark Attendance</button>
+    <p id="studentMsg"></p>
+    <button class="back" onclick="goHome()">⬅ Back</button>
+  </div>
+
+</div>
+
+<script>
+let activeSession=null;
+let attendance={};
+
+function showPanel(id){
+  document.getElementById("home").classList.add("hidden");
+  document.getElementById("teacherPanel").classList.add("hidden");
+  document.getElementById("studentPanel").classList.add("hidden");
+  document.getElementById(id).classList.remove("hidden");
+}
+
+function goHome(){
+  document.getElementById("home").classList.remove("hidden");
+  document.getElementById("teacherPanel").classList.add("hidden");
+  document.getElementById("studentPanel").classList.add("hidden");
+}
+
+function generateCode(){
+  const teacher=document.getElementById("tName").value.trim();
+  const subject=document.getElementById("tSubject").value.trim();
+  if(!teacher||!subject){alert("Enter name & subject");return;}
+  const code=Math.floor(100000+Math.random()*900000);
+  const expires=Date.now()+60000;
+  activeSession={teacher,subject,code,expires,id:Date.now()};
+  attendance[activeSession.id]=[];
+  document.getElementById("codeInfo").innerText=`Code: ${code} (valid 1 min)`;
+  updateTable();
+  setTimeout(()=>{ if(activeSession && Date.now()>activeSession.expires){ document.getElementById("codeInfo").innerText="Code expired"; activeSession=null;}},61000);
+}
+
+function markAttendance(){
+  if(!activeSession||Date.now()>activeSession.expires){
+    document.getElementById("studentMsg").innerText="No active code or expired";
+    return;
+  }
+  const name=document.getElementById("sName").value.trim();
+  const cls=document.getElementById("sClass").value.trim();
+  const roll=document.getElementById("sRoll").value.trim();
+  const subj=document.getElementById("sSubject").value.trim();
+  const code=document.getElementById("sCode").value.trim();
+  if(!name||!cls||!roll||!subj||!code){alert("Fill all fields");return;}
+  if(code!=activeSession.code){document.getElementById("studentMsg").innerText="Wrong code";return;}
+  let rec={name,class:cls,roll,subject:subj,time:new Date().toLocaleTimeString()};
+  attendance[activeSession.id].push(rec);
+  document.getElementById("studentMsg").innerText="Attendance marked ✅";
+  updateTable();
+}
+
+function updateTable(){
+  const tbody=document.getElementById("attTable");
+  if(!activeSession||attendance[activeSession.id].length==0){
+    tbody.innerHTML="<tr><td colspan='5'>No records yet</td></tr>";
+    return;
+  }
+  tbody.innerHTML="";
+  attendance[activeSession.id].forEach(r=>{
+    tbody.innerHTML+=`<tr><td>${r.name}</td><td>${r.class}</td><td>${r.roll}</td><td>${r.subject}</td><td>${r.time}</td></tr>`;
+  });
+}
+
+function downloadCSV(){
+  if(!activeSession){alert("No session");return;}
+  let rows=attendance[activeSession.id];
+  if(rows.length==0){alert("No attendance yet");return;}
+  let csv="Name,Class,Roll,Subject,Time\n";
+  rows.forEach(r=>{csv+=`${r.name},${r.class},${r.roll},${r.subject},${r.time}\n`;});
+  let blob=new Blob([csv],{type:"text/csv"});
+  let a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="attendance.csv";
+  a.click();
+}
+</script>
+</body>
+</html>
